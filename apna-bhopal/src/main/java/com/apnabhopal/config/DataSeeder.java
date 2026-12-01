@@ -28,6 +28,9 @@ public class DataSeeder implements CommandLineRunner {
     @Value("${app.admin.mobile:9999999999}")
     private String adminMobile;
 
+    @Value("${app.admin.email:}")
+    private String adminEmail;
+
     @Override
     @Transactional
     public void run(String... args) {
@@ -61,6 +64,21 @@ public class DataSeeder implements CommandLineRunner {
         }
 
         // app.admin.mobile mein ek ya kai numbers (comma se alag) likh sakte hain: har number ek admin
+        // app.admin.email: one or more admin emails (comma separated) for free email OTP login
+        for (String e : adminEmail.split(",")) {
+            String email = e.trim().toLowerCase();
+            if (email.isEmpty()) {
+                continue;
+            }
+            AppUser existing = userRepository.findByEmailIgnoreCase(email).orElse(null);
+            if (existing == null) {
+                userRepository.save(AppUser.builder().name("Admin").email(email).role(Role.ADMIN).build());
+            } else if (existing.getRole() != Role.ADMIN) {
+                existing.setRole(Role.ADMIN);
+                userRepository.save(existing);
+            }
+        }
+
         for (String m : adminMobile.split(",")) {
             String mobile = m.trim();
             if (mobile.isEmpty()) {

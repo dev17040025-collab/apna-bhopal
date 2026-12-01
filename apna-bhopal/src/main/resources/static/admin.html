@@ -44,9 +44,9 @@ input,select{width:100%;padding:11px;border:1px solid #dde2ee;border-radius:9px;
 
 <div id="login">
   <h2>Admin Login</h2>
-  <p class="s" id="lhint">Apna admin mobile number likhein, OTP aayega.</p>
+  <p class="s" id="lhint">Apna admin email likhein, OTP email par aayega.</p>
   <div id="stepM">
-    <input id="mob" type="tel" inputmode="numeric" maxlength="10" placeholder="Admin mobile number">
+    <input id="mob" type="text" inputmode="email" autocomplete="email" maxlength="120" placeholder="Admin email (ya 10 digit mobile)">
     <button class="b-b" id="sendBtn" style="width:100%">OTP Bhejein</button>
   </div>
   <div id="stepO" style="display:none">
@@ -90,21 +90,22 @@ input,select{width:100%;padding:11px;border:1px solid #dde2ee;border-radius:9px;
   function showLogin(){token="";try{sessionStorage.removeItem("ab_admin")}catch(e){}$("#login").style.display="";$("#panel").style.display="none";$("#logout").style.display="none";$("#stepM").style.display="";$("#stepO").style.display="none"}
   function showPanel(){$("#login").style.display="none";$("#panel").style.display="";$("#logout").style.display="";load()}
 
-  $("#mob").oninput=function(){this.value=this.value.replace(/\D/g,"")};
+  var EMAIL_RE=/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  function idBody(m,extra){var b=EMAIL_RE.test(m)?{email:m.toLowerCase()}:{mobile:m};for(var k in extra)b[k]=extra[k];return b}
   $("#otp").oninput=function(){this.value=this.value.replace(/\D/g,"")};
   $("#sendBtn").onclick=function(){
     var m=$("#mob").value.trim(); $("#lerr").textContent="";
-    if(m.length!==10){$("#lerr").textContent="10 digit ka number likhein";return}
+    if(!(EMAIL_RE.test(m)||/^[6-9]\d{9}$/.test(m))){$("#lerr").textContent="Sahi email (ya 10 digit mobile) likhein";return}
     var b=this; b.disabled=true;
-    api("POST","/api/auth/check-login",{mobile:m,role:"ADMIN"}).then(function(){return ABPhone.init().catch(function(){return false})}).then(function(fb){useFb=!!fb;return fb?ABPhone.send(m):api("POST","/api/auth/send-otp",{mobile:m,role:"ADMIN"})}).then(function(){mobile=m;$("#stepM").style.display="none";$("#stepO").style.display="";$("#lhint").textContent=m+(useFb?" par SMS se OTP bheja gaya.":" par OTP bheja gaya (testing mein STS Console mein dikhega).")})
+    api("POST","/api/auth/check-login",idBody(m,{role:"ADMIN"})).then(function(){return EMAIL_RE.test(m)?false:ABPhone.init().catch(function(){return false})}).then(function(fb){useFb=!!fb;return fb?ABPhone.send(m):api("POST","/api/auth/send-otp",idBody(m,{role:"ADMIN"}))}).then(function(){mobile=m;$("#stepM").style.display="none";$("#stepO").style.display="";$("#lhint").textContent=m+(useFb?" par SMS se OTP bheja gaya.":(EMAIL_RE.test(m)?" par OTP email kiya gaya (Spam bhi check karein).":" par OTP bheja gaya."))})
       .catch(function(e){$("#lerr").textContent=e.message}).then(function(){b.disabled=false});
   };
   $("#verBtn").onclick=function(){
     var o=$("#otp").value.trim(); $("#lerr").textContent="";
     if(o.length!==6){$("#lerr").textContent="6 digit ka OTP likhein";return}
     var b=this; b.disabled=true;
-    (useFb?ABPhone.confirm(o).then(function(tok){return api("POST","/api/auth/firebase-login",{idToken:tok,role:"ADMIN"})}):api("POST","/api/auth/verify-otp",{mobile:mobile,otp:o,role:"ADMIN"})).then(function(d){
-      if(!d.user||d.user.role!=="ADMIN"){$("#lerr").textContent="Ye number admin nahi hai (role: "+(d.user&&d.user.role)+")";return}
+    (useFb?ABPhone.confirm(o).then(function(tok){return api("POST","/api/auth/firebase-login",{idToken:tok,role:"ADMIN"})}):api("POST","/api/auth/verify-otp",idBody(mobile,{otp:o,role:"ADMIN"}))).then(function(d){
+      if(!d.user||d.user.role!=="ADMIN"){$("#lerr").textContent="Ye account admin nahi hai (role: "+(d.user&&d.user.role)+")";return}
       token=d.token;try{sessionStorage.setItem("ab_admin",token)}catch(e){}$("#otp").value="";showPanel();
     }).catch(function(e){$("#lerr").textContent=e.message}).then(function(){b.disabled=false});
   };
@@ -123,8 +124,8 @@ input,select{width:100%;padding:11px;border:1px solid #dde2ee;border-radius:9px;
       window._banners=a;
     }).catch(fail);
     if(tab==="admins")return api("GET","/api/admin/admins").then(function(a){
-      var form='<div class="box"><h3>Naya admin jodein</h3><p style="font-size:13px;margin-bottom:8px">Is number par login ka OTP jayega. Sirf wahi vyakti admin panel khol payega.</p><div class="grid2"><input id="an" placeholder="Naam"><input id="am" type="tel" maxlength="10" placeholder="10 digit mobile number"></div><button class="b-o" id="aadd">+ Admin jodein</button></div>';
-      L.innerHTML=form+a.map(function(u){return'<div class="msg"><b>'+esc(u.name||"Admin")+'</b> · 📞 '+esc(u.mobile)+' <button class="b-x" style="margin-left:8px" data-adm-del="'+u.id+'">Admin hatayein</button></div>'}).join("");
+      var form='<div class="box"><h3>Naya admin jodein</h3><p style="font-size:13px;margin-bottom:8px">Is email par login ka OTP jayega. Sirf wahi vyakti admin panel khol payega.</p><div class="grid2"><input id="an" placeholder="Naam"><input id="am" type="text" maxlength="120" placeholder="Email (ya 10 digit mobile)"></div><button class="b-o" id="aadd">+ Admin jodein</button></div>';
+      L.innerHTML=form+a.map(function(u){return'<div class="msg"><b>'+esc(u.name||"Admin")+'</b> · '+esc(u.email||u.mobile||"")+' <button class="b-x" style="margin-left:8px" data-adm-del="'+u.id+'">Admin hatayein</button></div>'}).join("");
     }).catch(fail);
     if(tab==="categories")return api("GET","/api/admin/categories").then(function(a){
       var form='<div class="box"><h3>Nayi category</h3><div class="grid2"><input id="cn" placeholder="Naam (jaise Pet Shop)"><input id="ci" placeholder="Icon emoji (jaise 🐶)"></div><button class="b-o" id="cadd">+ Category jodein</button></div>';
@@ -170,7 +171,7 @@ input,select{width:100%;padding:11px;border:1px solid #dde2ee;border-radius:9px;
       var bid=+t.getAttribute("data-ban-toggle"),b=(window._banners||[]).filter(function(x){return x.id===bid})[0];if(!b)return;
       api("PUT","/api/admin/banners/"+bid,{title:b.title,imageUrl:b.imageUrl,linkUrl:b.linkUrl,placement:b.placement,startDate:b.startDate,endDate:b.endDate,active:!b.active}).then(done).catch(bad);return;
     }
-    if(t.id==="aadd"){api("POST","/api/admin/admins",{name:$("#an").value,mobile:$("#am").value.trim()}).then(done).catch(bad);return}
+    if(t.id==="aadd"){api("POST","/api/admin/admins",idBody($("#am").value.trim(),{name:$("#an").value})).then(done).catch(bad);return}
     if(t.hasAttribute&&t.hasAttribute("data-adm-del")){if(confirm("Is admin ko hatayein?"))api("DELETE","/api/admin/admins/"+t.getAttribute("data-adm-del")).then(done).catch(bad);return}
     if(t.id==="cadd"){api("POST","/api/admin/categories",{name:$("#cn").value,icon:$("#ci").value||null}).then(done).catch(bad);return}
     if(t.hasAttribute&&t.hasAttribute("data-cat-toggle")){

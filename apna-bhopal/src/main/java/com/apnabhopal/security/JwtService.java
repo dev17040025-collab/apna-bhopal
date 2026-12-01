@@ -28,6 +28,7 @@ public class JwtService {
                 .subject(String.valueOf(user.getId()))
                 .claim("role", user.getRole().name())
                 .claim("mobile", user.getMobile())
+                .claim("email", user.getEmail())
                 .claim("name", user.getName()) // review-service shows this name on reviews
                 .issuedAt(now)
                 .expiration(new Date(now.getTime() + expiryMinutes * 60_000))

@@ -1,7 +1,8 @@
 package com.apnabhopal.notification.api;
 
+import com.apnabhopal.notification.service.DeliveryUnavailableException;
+import com.apnabhopal.notification.service.InvalidRequestException;
 import com.apnabhopal.notification.service.RateLimitedException;
-import com.apnabhopal.notification.service.SmsUnavailableException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.slf4j.Logger;
@@ -20,43 +21,47 @@ public class GlobalExceptionHandler {
 
     private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
-    private static ResponseEntity<Map<String, Object>> body(HttpStatus status, String code, String msg) {
+    private static Map<String, Object> body(String code, String msg) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("error", msg);
         m.put("code", code);
-        return ResponseEntity.status(status).body(m);
+        return m;
     }
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<Map<String, Object>> invalid(MethodArgumentNotValidException e) {
         String msg = e.getBindingResult().getFieldErrors().stream()
-                .map(f -> f.getDefaultMessage())
-                .findFirst().orElse("Galat data");
-        return body(HttpStatus.BAD_REQUEST, "VALIDATION", msg);
+                .map(f -> f.getDefaultMessage()).findFirst().orElse("Galat data");
+        return ResponseEntity.badRequest().body(body("VALIDATION", msg));
     }
 
     @ExceptionHandler(HttpMessageNotReadableException.class)
     public ResponseEntity<Map<String, Object>> badJson(Exception e) {
-        return body(HttpStatus.BAD_REQUEST, "VALIDATION", "Galat ya khali JSON bheja gaya");
+        return ResponseEntity.badRequest().body(body("VALIDATION", "Galat ya khali JSON bheja gaya"));
+    }
+
+    @ExceptionHandler(InvalidRequestException.class)
+    public ResponseEntity<Map<String, Object>> invalidRequest(InvalidRequestException e) {
+        return ResponseEntity.badRequest().body(body(e.getCode(), e.getMessage()));
     }
 
     @ExceptionHandler(RateLimitedException.class)
     public ResponseEntity<Map<String, Object>> rateLimited(RateLimitedException e) {
-        ResponseEntity<Map<String, Object>> r = body(HttpStatus.TOO_MANY_REQUESTS, "RATE_LIMITED", e.getMessage());
-        r.getBody().put("retryAfterSeconds", e.getRetryAfterSeconds());
+        Map<String, Object> b = body("RATE_LIMITED", e.getMessage());
+        b.put("retryAfterSeconds", e.getRetryAfterSeconds());
         return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
                 .header(HttpHeaders.RETRY_AFTER, String.valueOf(e.getRetryAfterSeconds()))
-                .body(r.getBody());
+                .body(b);
     }
 
-    @ExceptionHandler(SmsUnavailableException.class)
-    public ResponseEntity<Map<String, Object>> unavailable(SmsUnavailableException e) {
-        return body(e.getStatus(), e.getCode(), e.getMessage());
+    @ExceptionHandler(DeliveryUnavailableException.class)
+    public ResponseEntity<Map<String, Object>> unavailable(DeliveryUnavailableException e) {
+        return ResponseEntity.status(e.getStatus()).body(body(e.getCode(), e.getMessage()));
     }
 
     @ExceptionHandler(Exception.class)
     public ResponseEntity<Map<String, Object>> other(Exception e) {
         log.error("Unexpected error", e);
-        return body(HttpStatus.INTERNAL_SERVER_ERROR, "INTERNAL", "notification-service mein gadbad hui");
+        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(body("INTERNAL", "notification-service mein gadbad hui"));
     }
 }

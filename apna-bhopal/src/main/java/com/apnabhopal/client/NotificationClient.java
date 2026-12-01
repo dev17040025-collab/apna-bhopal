@@ -1,5 +1,6 @@
 package com.apnabhopal.client;
 
+import com.apnabhopal.entity.OtpChannel;
 import com.apnabhopal.exception.ApiException;
 import java.net.http.HttpClient;
 import java.time.Duration;
@@ -53,12 +54,14 @@ public class NotificationClient {
         return enabled;
     }
 
-    public void sendOtp(String mobile, String otp, String clientIp) {
+    /** POST /internal/otp {channel: EMAIL|SMS, destination: email or mobile, otp, clientIp}. */
+    public void sendOtp(OtpChannel channel, String destination, String otp, String clientIp) {
         try {
             restClient.post()
-                    .uri("/internal/sms/otp")
+                    .uri("/internal/otp")
                     .contentType(MediaType.APPLICATION_JSON)
-                    .body(Map.of("mobile", mobile, "otp", otp, "clientIp", clientIp == null ? "" : clientIp))
+                    .body(Map.of("channel", channel.name(), "destination", destination, "otp", otp,
+                            "clientIp", clientIp == null ? "" : clientIp))
                     .retrieve()
                     .toBodilessEntity();
         } catch (RestClientResponseException e) {

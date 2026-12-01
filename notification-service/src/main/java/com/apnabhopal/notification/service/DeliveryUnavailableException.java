@@ -2,13 +2,13 @@ package com.apnabhopal.notification.service;
 
 import org.springframework.http.HttpStatus;
 
-/** The SMS could not be sent. code: CIRCUIT_OPEN, PROVIDER_DOWN or PROVIDER_REJECTED. */
-public class SmsUnavailableException extends RuntimeException {
+/** The OTP could not be delivered. code: CIRCUIT_OPEN, PROVIDER_DOWN, PROVIDER_REJECTED. */
+public class DeliveryUnavailableException extends RuntimeException {
 
     private final HttpStatus status;
     private final String code;
 
-    public SmsUnavailableException(HttpStatus status, String code, String message) {
+    public DeliveryUnavailableException(HttpStatus status, String code, String message) {
         super(message);
         this.status = status;
         this.code = code;
