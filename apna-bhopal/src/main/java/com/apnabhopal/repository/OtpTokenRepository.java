@@ -5,6 +5,8 @@ import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface OtpTokenRepository extends JpaRepository<OtpToken, Long> {
-    Optional<OtpToken> findTopByMobileOrderByCreatedAtDesc(String mobile);
-    Optional<OtpToken> findTopByMobileAndUsedFalseOrderByCreatedAtDesc(String mobile);
+
+    Optional<OtpToken> findTopByDestinationOrderByCreatedAtDesc(String destination);
+
+    Optional<OtpToken> findTopByDestinationAndUsedFalseOrderByCreatedAtDesc(String destination);
 }

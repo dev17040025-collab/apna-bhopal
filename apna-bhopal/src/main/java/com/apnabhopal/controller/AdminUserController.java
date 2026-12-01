@@ -5,6 +5,7 @@ import com.apnabhopal.entity.AppUser;
 import com.apnabhopal.entity.Role;
 import com.apnabhopal.exception.ApiException;
 import com.apnabhopal.repository.AppUserRepository;
+import com.apnabhopal.service.LoginId;
 import java.util.List;
 import java.util.Map;
 import lombok.RequiredArgsConstructor;
@@ -12,7 +13,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
-/** Admin ke liye: dusre admins jodna / hatana. Har admin apne phone par OTP lekar login karega. */
+/** Admin: add / remove other admins. Each admin logs in with OTP (email or mobile). */
 @RestController
 @RequestMapping("/api/admin/admins")
 @RequiredArgsConstructor
@@ -24,25 +25,24 @@ public class AdminUserController {
     public List<UserResponse> list() {
         return userRepository.findAll().stream()
                 .filter(u -> u.getRole() == Role.ADMIN)
-                .map(u -> new UserResponse(u.getId(), u.getName(), u.getMobile(), u.getRole().name()))
+                .map(this::toResponse)
                 .toList();
     }
 
+    /** Body: {"name": "...", "email": "..."} or {"name": "...", "mobile": "..."} */
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
     public UserResponse add(@RequestBody Map<String, String> body) {
-        String mobile = body.get("mobile") == null ? "" : body.get("mobile").trim();
+        LoginId id = LoginId.of(body.get("mobile"), body.get("email"));
         String name = body.get("name") == null ? null : body.get("name").trim();
-        if (!mobile.matches("^[6-9]\\d{9}$")) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Sahi 10 digit ka mobile number likhein");
-        }
         if (name != null && name.length() > 80) {
             name = name.substring(0, 80);
         }
-        AppUser u = userRepository.findByMobile(mobile).orElse(null);
+        AppUser u = (id.isEmail() ? userRepository.findByEmailIgnoreCase(id.value()) : userRepository.findByMobile(id.value()))
+                .orElse(null);
         if (u == null) {
-            u = AppUser.builder().mobile(mobile).name(name == null || name.isBlank() ? "Admin" : name)
-                    .role(Role.ADMIN).build();
+            AppUser.AppUserBuilder b = AppUser.builder().name(name == null || name.isBlank() ? "Admin" : name).role(Role.ADMIN);
+            u = id.isEmail() ? b.email(id.value()).build() : b.mobile(id.value()).build();
         } else {
             u.setRole(Role.ADMIN);
             u.setActive(true);
@@ -50,8 +50,7 @@ public class AdminUserController {
                 u.setName(name);
             }
         }
-        u = userRepository.save(u);
-        return new UserResponse(u.getId(), u.getName(), u.getMobile(), u.getRole().name());
+        return toResponse(userRepository.save(u));
     }
 
     @DeleteMapping("/{id}")
@@ -67,5 +66,9 @@ public class AdminUserController {
         u.setRole(Role.CLIENT);
         userRepository.save(u);
         return Map.of("message", "Admin hata diya gaya");
+    }
+
+    private UserResponse toResponse(AppUser u) {
+        return new UserResponse(u.getId(), u.getName(), u.getMobile(), u.getEmail(), u.getRole().name());
     }
 }

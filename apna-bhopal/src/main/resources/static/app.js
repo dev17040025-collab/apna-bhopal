@@ -4,7 +4,7 @@
   "use strict";
 
   var CITY = "bhopal";
-  var DEV_HINT = true; // true: login page par "OTP console mein dekhein" likha aayega. Live karte waqt false kar dein.
+  var DEV_HINT = false; // true: login page par "OTP console mein dekhein" likha aayega. Live karte waqt false kar dein.
   var SITE = { phone: "+91 98765 43210", email: "info@apnabhopal.com" }; // <-- apni asli details yahan badlein
   var CATEGORIES = [], AREAS = [];
   var GRADS = [
@@ -289,20 +289,29 @@
   }
 
   /* ---------- LOGIN (OTP) ---------- */
+  var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  // Login id: email (OTP by email) ya 10 digit mobile
+  function loginBody(id, extra) {
+    var b = EMAIL_RE.test(id) ? { email: id.toLowerCase() } : { mobile: id };
+    for (var k in extra) b[k] = extra[k];
+    return b;
+  }
   function pageLogin(app, q) {
-    var portal = q.role === "OWNER" ? "OWNER" : "CLIENT", next = q.next || (portal === "OWNER" ? "my" : "home"), mobile = "", timer = null, useFb = false;
-    // Pehle check (galat login page par SMS na jaye), phir Firebase (asli SMS) ya purana OTP
-    function sendCode(m) {
-      return api("POST", "/api/auth/check-login", { mobile: m, role: portal }).then(function () {
+    var portal = q.role === "OWNER" ? "OWNER" : "CLIENT", next = q.next || (portal === "OWNER" ? "my" : "home"), loginId = "", timer = null, useFb = false;
+    // Pehle check (galat login page par OTP na jaye). Email -> email OTP. Mobile -> Firebase (agar on) ya purana OTP
+    function sendCode(id) {
+      var isEmail = EMAIL_RE.test(id);
+      return api("POST", "/api/auth/check-login", loginBody(id, { role: portal })).then(function () {
+        if (isEmail) return false;
         return window.ABPhone ? ABPhone.init().catch(function () { return false; }) : false;
       }).then(function (fb) {
         useFb = !!fb;
-        return fb ? ABPhone.send(m) : api("POST", "/api/auth/send-otp", { mobile: m, role: portal });
+        return fb ? ABPhone.send(id) : api("POST", "/api/auth/send-otp", loginBody(id, { role: portal }));
       });
     }
     var INFO = {
-      CLIENT: { t: "Customer Login", s: "Review likhne ke liye apne mobile number se login karein." },
-      OWNER: { t: "Owner Login", s: "Apni business add ya edit karne ke liye login karein." }
+      CLIENT: { t: "Customer Login", s: "Review likhne ke liye apne email se login karein. OTP aapke email par aayega." },
+      OWNER: { t: "Owner Login", s: "Apni business add ya edit karne ke liye email se login karein." }
     };
     function tabs() {
       return '<div class="login-tabs">' +
@@ -320,38 +329,38 @@
       app.innerHTML = '<div class="login-wrap"><canvas class="login3d"></canvas><div class="login-card">' + tabs() +
         '<h1 class="page-title">' + INFO[portal].t + '</h1><p class="page-sub">' + INFO[portal].s + '</p>' +
         '<form class="form" id="lf" novalidate>' +
-        '<div class="fg" data-k="m"><label>Mobile Number <i>*</i></label><input id="l_m" type="tel" inputmode="numeric" maxlength="10" placeholder="10 digit mobile number" value="' + esc(mobile) + '"><div class="err">Sahi 10 digit ka mobile number likhein</div></div>' +
+        '<div class="fg" data-k="m"><label>Email <i>*</i></label><input id="l_m" type="text" inputmode="email" autocomplete="email" maxlength="120" placeholder="aapka@gmail.com (ya 10 digit mobile)" value="' + esc(loginId) + '"><div class="err">Sahi email address likhein (ya 10 digit mobile)</div></div>' +
         '<button class="btn btn-blue btn-block" type="submit">OTP Bhejein</button></form></div></div>';
       bindTabs(); mount3d(".login3d");
-      $("#l_m").addEventListener("input", function (e) { e.target.value = e.target.value.replace(/\D/g, ""); });
       $("#lf").addEventListener("submit", function (e) {
         e.preventDefault();
         var m = $("#l_m").value.trim();
-        var bad = !/^[6-9]\d{9}$/.test(m);
+        var bad = !(EMAIL_RE.test(m) || /^[6-9]\d{9}$/.test(m));
         $('[data-k="m"]').classList.toggle("bad", bad); if (bad) return;
         var btn = e.target.querySelector("button[type=submit]"); btn.disabled = true;
-        sendCode(m).then(function () { mobile = m; stepOtp(); })
+        sendCode(m).then(function () { loginId = m; stepOtp(); })
           .catch(function (er) { toast(er.message); btn.disabled = false; });
       });
     }
     function stepOtp() {
+      var isEmail = EMAIL_RE.test(loginId);
       app.innerHTML = '<div class="login-wrap"><canvas class="login3d"></canvas><div class="login-card">' +
-        '<h1 class="page-title">OTP daalein</h1><p class="page-sub">+91 ' + esc(mobile) + ' par 6 digit ka OTP bheja gaya hai.</p>' +
-        (DEV_HINT && !useFb ? '<div class="devhint">🧪 Testing mode: SMS band ho to OTP STS ki <b>Console</b> mein dikhega.</div>' : "") +
+        '<h1 class="page-title">OTP daalein</h1><p class="page-sub">' + (isEmail ? esc(loginId) + ' par 6 digit ka OTP email kiya gaya hai. Inbox (aur Spam folder) check karein.' : '+91 ' + esc(loginId) + ' par 6 digit ka OTP bheja gaya hai.') + '</p>' +
+        (DEV_HINT && !useFb ? '<div class="devhint">🧪 Testing mode: email/SMS band ho to OTP STS ki <b>Console</b> mein dikhega.</div>' : "") +
         '<form class="form" id="of" novalidate>' +
         '<div class="fg" data-k="o"><label>OTP <i>*</i></label><input id="l_o" type="tel" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6 digit OTP"><div class="err">6 digit ka OTP likhein</div></div>' +
         '<div class="fg"><label>Aapka naam (optional)</label><input id="l_n" maxlength="60" placeholder="Naam"></div>' +
         '<button class="btn btn-blue btn-block" type="submit">Login</button>' +
-        '<p style="text-align:center;margin-top:12px"><a class="link" href="" id="back1">← Number badlein</a> &nbsp;•&nbsp; <a class="link" href="" id="resend">OTP dobara bhejein</a> <small id="cd"></small></p></form></div></div>';
+        '<p style="text-align:center;margin-top:12px"><a class="link" href="" id="back1">← ' + (isEmail ? "Email" : "Number") + ' badlein</a> &nbsp;•&nbsp; <a class="link" href="" id="resend">OTP dobara bhejein</a> <small id="cd"></small></p></form></div></div>';
       mount3d(".login3d");
-      var left = 30; $("#resend").style.pointerEvents = "none"; $("#resend").style.opacity = ".4";
+      var left = 60; $("#resend").style.pointerEvents = "none"; $("#resend").style.opacity = ".4";
       timer = setInterval(function () {
         left--; var cd = $("#cd"); if (!cd) { clearInterval(timer); return; }
         if (left <= 0) { clearInterval(timer); cd.textContent = ""; $("#resend").style.pointerEvents = ""; $("#resend").style.opacity = ""; } else cd.textContent = "(" + left + "s)";
       }, 1000);
       $("#resend").addEventListener("click", function (e) {
         e.preventDefault();
-        sendCode(mobile).then(function () { toast("Naya OTP bhej diya"); stepOtp(); }).catch(function (er) { toast(er.message); });
+        sendCode(loginId).then(function () { toast("Naya OTP bhej diya"); stepOtp(); }).catch(function (er) { toast(er.message); });
       });
       $("#l_o").addEventListener("input", function (e) { e.target.value = e.target.value.replace(/\D/g, ""); });
       $("#l_o").focus();
@@ -360,7 +369,7 @@
         e.preventDefault();
         var otp = $("#l_o").value.trim(), bad = !/^\d{6}$/.test(otp);
         $('[data-k="o"]').classList.toggle("bad", bad); if (bad) return;
-        var body = { mobile: mobile, otp: otp, role: portal }, name = $("#l_n").value.trim();
+        var name = $("#l_n").value.trim(), body = loginBody(loginId, { otp: otp, role: portal });
         if (name) body.name = name;
         var btn = e.target.querySelector("button[type=submit]"); btn.disabled = true;
         var call = useFb
@@ -397,7 +406,7 @@
     if (!Auth.token()) { go("#/login?role=OWNER&next=" + encodeURIComponent(editId ? "edit/" + editId : "add")); return; }
     var u = Auth.user() || {};
     if (u.role === "CLIENT") {
-      app.innerHTML = '<h1 class="page-title">Owner Login chahiye</h1><p class="page-sub">Aap abhi customer ke roop mein login hain. Business add karne ke liye owner ke roop mein dobara login karein (wahi mobile number chalega).</p>' +
+      app.innerHTML = '<h1 class="page-title">Owner Login chahiye</h1><p class="page-sub">Aap abhi customer ke roop mein login hain. Business add karne ke liye owner ke roop mein dobara login karein (wahi email chalega).</p>' +
         '<div style="padding:0 16px"><a class="btn btn-orange btn-block" href="#/login?role=OWNER&next=' + encodeURIComponent(editId ? "edit/" + editId : "add") + '">Owner ke roop mein login karein</a></div>';
       return;
     }

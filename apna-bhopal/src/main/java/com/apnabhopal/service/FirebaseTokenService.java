@@ -47,8 +47,12 @@ public class FirebaseTokenService {
     private volatile Map<String, PublicKey> keys = Map.of();
     private volatile long fetchedAt = 0;
 
+    /** Feature flag: Firebase phone login is OFF unless app.firebase.enabled=true (no Firebase billing needed). */
+    @Value("${app.firebase.enabled:false}")
+    private boolean enabled;
+
     public boolean isEnabled() {
-        return !projectId.isBlank() && !apiKey.isBlank();
+        return enabled && !projectId.isBlank() && !apiKey.isBlank();
     }
 
     /** Frontend ko batane ke liye (ye keys public hoti hain). */

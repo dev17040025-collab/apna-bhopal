@@ -24,7 +24,7 @@ public class AuthController {
     @PostMapping("/send-otp")
     public Map<String, String> sendOtp(@RequestBody SendOtpRequest req, HttpServletRequest request) {
         // client IP goes to notification-service for per-IP rate limiting
-        authService.sendOtp(req.mobile(), req.role(), request.getRemoteAddr());
+        authService.sendOtp(req, request.getRemoteAddr());
         return Map.of("message", "OTP bhej diya gaya");
     }
 
@@ -40,7 +40,7 @@ public class AuthController {
     /** SMS bhejne se pehle: kya ye number is login page (Customer/Owner/Admin) par chalega? */
     @PostMapping("/check-login")
     public Map<String, String> checkLogin(@RequestBody SendOtpRequest req) {
-        authService.checkLogin(req.mobile(), req.role());
+        authService.checkLogin(req);
         return Map.of("message", "ok");
     }
 

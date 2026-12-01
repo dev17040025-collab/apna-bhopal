@@ -1,4 +1,7 @@
 package com.apnabhopal.dto;
 
-// role: CLIENT (customer) / OWNER / ADMIN - kis login page se aaye. Khali ho to CLIENT maana jayega.
-public record SendOtpRequest(String mobile, String role) {}
+/**
+ * Send OTP: give EITHER email (free email OTP) OR mobile.
+ * role: CLIENT (customer) / OWNER / ADMIN = which login page. Empty = CLIENT.
+ */
+public record SendOtpRequest(String mobile, String email, String role) {}

@@ -109,6 +109,6 @@ public class AdminBusinessService {
 
     private AdminBusinessResponse toAdmin(Business b) {
         AppUser o = b.getOwner();
-        return new AdminBusinessResponse(businessService.toResponse(b), o.getId(), o.getName(), o.getMobile());
+        return new AdminBusinessResponse(businessService.toResponse(b), o.getId(), o.getName(), o.getMobile() != null ? o.getMobile() : o.getEmail());
     }
 }

@@ -1,2 +1,4 @@
 package com.apnabhopal.dto;
-public record VerifyOtpRequest(String mobile, String otp, String name, String role) {}
+
+/** Verify OTP: the same email OR mobile that was used for send-otp. */
+public record VerifyOtpRequest(String mobile, String email, String otp, String name, String role) {}

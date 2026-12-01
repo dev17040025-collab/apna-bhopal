@@ -17,10 +17,11 @@ public class AppUser {
     @Column(length = 80)
     private String name;
 
-    @Column(nullable = false, unique = true, length = 10)
+    // optional now: users can log in with email OTP only
+    @Column(unique = true, length = 10)
     private String mobile;
 
-    @Column(length = 120)
+    @Column(unique = true, length = 120)
     private String email;
 
     @Enumerated(EnumType.STRING)

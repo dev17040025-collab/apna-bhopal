@@ -2,9 +2,11 @@ package com.apnabhopal.service;
 
 import com.apnabhopal.dto.AuthResponse;
 import com.apnabhopal.dto.FirebaseLoginRequest;
+import com.apnabhopal.dto.SendOtpRequest;
 import com.apnabhopal.dto.UserResponse;
 import com.apnabhopal.dto.VerifyOtpRequest;
 import com.apnabhopal.entity.AppUser;
+import com.apnabhopal.entity.OtpChannel;
 import com.apnabhopal.entity.Role;
 import com.apnabhopal.exception.ApiException;
 import com.apnabhopal.repository.AppUserRepository;
@@ -14,6 +16,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 
+/** Login with email OTP (free) or mobile OTP. Customer, Owner and Admin portals stay strictly separate. */
 @Service
 @RequiredArgsConstructor
 public class AuthService {
@@ -23,46 +26,46 @@ public class AuthService {
     private final JwtService jwtService;
     private final FirebaseTokenService firebase;
 
-    /** role = kis login page se aaye: CLIENT / OWNER / ADMIN (khali = CLIENT) */
-    public void sendOtp(String mobile, String role, String clientIp) {
-        Role portal = portal(role);
-        // SMS bhejne se PEHLE check, taaki galat login page par SMS kharch na ho
-        if (mobile != null && mobile.matches("^[6-9]\\d{9}$")) {
-            checkPortal(portal, userRepository.findByMobile(mobile));
-        }
-        otpService.send(mobile, clientIp);
+    /** role = which login page: CLIENT / OWNER / ADMIN (empty = CLIENT). Portal is checked BEFORE any OTP is sent. */
+    public void sendOtp(SendOtpRequest req, String clientIp) {
+        LoginId id = LoginId.of(req.mobile(), req.email());
+        checkPortal(portal(req.role()), findUser(id));
+        otpService.send(id, clientIp);
     }
 
-    /** Sirf check: ye number is login page par chalega ya nahi (SMS bheje bina). */
-    public void checkLogin(String mobile, String role) {
-        if (mobile == null || !mobile.matches("^[6-9]\\d{9}$")) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Sahi 10 digit ka mobile number likhein");
-        }
-        checkPortal(portal(role), userRepository.findByMobile(mobile));
+    /** Only checks whether this email/number may use this login page (no OTP is sent). */
+    public void checkLogin(SendOtpRequest req) {
+        LoginId id = LoginId.of(req.mobile(), req.email());
+        checkPortal(portal(req.role()), findUser(id));
     }
 
-    /** Firebase se OTP verify hone ke baad: uska ID token dekar apna JWT lein. */
+    /** Optional: Firebase phone login (only when app.firebase.enabled=true). */
     public AuthResponse firebaseLogin(FirebaseLoginRequest req) {
         String mobile = firebase.verifyAndGetMobile(req.idToken());
-        return finishLogin(mobile, portal(req.role()), req.name());
+        return finishLogin(new LoginId(OtpChannel.SMS, mobile), portal(req.role()), req.name());
     }
 
     public AuthResponse verifyOtp(VerifyOtpRequest req) {
+        LoginId id = LoginId.of(req.mobile(), req.email());
         Role portal = portal(req.role());
-        // Pehle role check (ADMIN/OWNER/CLIENT alag login), phir OTP
-        checkPortal(portal, userRepository.findByMobile(req.mobile()));
-        otpService.verify(req.mobile(), req.otp());
-        return finishLogin(req.mobile(), portal, req.name());
+        checkPortal(portal, findUser(id)); // role first, then OTP
+        otpService.verify(id, req.otp());
+        return finishLogin(id, portal, req.name());
     }
 
-    private AuthResponse finishLogin(String mobile, Role portal, String nameIn) {
-        checkPortal(portal, userRepository.findByMobile(mobile));
-        AppUser user = userRepository.findByMobile(mobile).orElseGet(() -> createUser(mobile, nameIn, portal));
+    public UserResponse me(Long userId) {
+        AppUser user = userRepository.findById(userId)
+                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "User nahi mila"));
+        return toResponse(user);
+    }
 
+    private AuthResponse finishLogin(LoginId id, Role portal, String nameIn) {
+        checkPortal(portal, findUser(id));
+        AppUser user = findUser(id).orElseGet(() -> createUser(id, nameIn, portal));
         if (!user.isActive()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Ye account band hai");
         }
-        // Client baad mein owner ban sakta hai. ADMIN koi nahi ban sakta.
+        // A customer can later become an owner. Nobody becomes ADMIN this way.
         if (user.getRole() == Role.CLIENT && portal == Role.OWNER) {
             user.setRole(Role.OWNER);
             userRepository.save(user);
@@ -70,10 +73,8 @@ public class AuthService {
         return new AuthResponse(jwtService.generate(user), toResponse(user));
     }
 
-    public UserResponse me(Long userId) {
-        AppUser user = userRepository.findById(userId)
-                .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "User nahi mila"));
-        return toResponse(user);
+    private Optional<AppUser> findUser(LoginId id) {
+        return id.isEmail() ? userRepository.findByEmailIgnoreCase(id.value()) : userRepository.findByMobile(id.value());
     }
 
     private Role portal(String role) {
@@ -90,35 +91,39 @@ public class AuthService {
     private void checkPortal(Role portal, Optional<AppUser> found) {
         if (found.isEmpty()) {
             if (portal == Role.ADMIN) {
-                throw new ApiException(HttpStatus.FORBIDDEN, "Ye number admin ka nahi hai");
+                throw new ApiException(HttpStatus.FORBIDDEN, "Ye admin account nahi hai");
             }
-            return; // naya customer/owner ban jayega
+            return; // new customer/owner will be created
         }
         Role actual = found.get().getRole();
         if (portal == Role.ADMIN && actual != Role.ADMIN) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "Ye number admin ka nahi hai");
+            throw new ApiException(HttpStatus.FORBIDDEN, "Ye admin account nahi hai");
         }
         if (actual == Role.ADMIN && portal != Role.ADMIN) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "Ye admin number hai, Admin login page se login karein");
+            throw new ApiException(HttpStatus.FORBIDDEN, "Ye admin account hai, Admin login page se login karein");
         }
         if (actual == Role.OWNER && portal == Role.CLIENT) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "Ye number Owner ka hai, Owner login se login karein");
+            throw new ApiException(HttpStatus.FORBIDDEN, "Ye Owner account hai, Owner login se login karein");
         }
     }
 
-    private AppUser createUser(String mobile, String nameIn, Role portal) {
+    private AppUser createUser(LoginId id, String nameIn, Role portal) {
         String name = nameIn == null ? null : nameIn.trim();
         if (name != null && name.length() > 80) {
             name = name.substring(0, 80);
         }
-        return userRepository.save(AppUser.builder()
-                .mobile(mobile)
+        AppUser.AppUserBuilder b = AppUser.builder()
                 .name(name)
-                .role(portal == Role.OWNER ? Role.OWNER : Role.CLIENT)
-                .build());
+                .role(portal == Role.OWNER ? Role.OWNER : Role.CLIENT);
+        if (id.isEmail()) {
+            b.email(id.value());
+        } else {
+            b.mobile(id.value());
+        }
+        return userRepository.save(b.build());
     }
 
     private UserResponse toResponse(AppUser u) {
-        return new UserResponse(u.getId(), u.getName(), u.getMobile(), u.getRole().name());
+        return new UserResponse(u.getId(), u.getName(), u.getMobile(), u.getEmail(), u.getRole().name());
     }
 }
