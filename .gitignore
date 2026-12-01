@@ -1,0 +1,26 @@
+# Build output
+target/
+*.jar
+*.class
+
+# IDE (STS / Eclipse / IntelliJ / VS Code)
+.classpath
+.project
+.settings/
+.factorypath
+.idea/
+*.iml
+.vscode/
+
+# Secrets - never commit
+secrets.properties
+.env
+*.env
+
+# Runtime data (uploaded photos)
+data/
+
+# OS / misc
+.DS_Store
+*.zip
+*.log
