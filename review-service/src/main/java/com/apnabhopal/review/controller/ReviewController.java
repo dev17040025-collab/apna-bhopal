@@ -1,5 +1,6 @@
 package com.apnabhopal.review.controller;
 
+import jakarta.validation.Valid;
 import com.apnabhopal.review.dto.MyReviewResponse;
 import com.apnabhopal.review.dto.ReviewRequest;
 import com.apnabhopal.review.dto.ReviewResponse;
@@ -33,7 +34,7 @@ public class ReviewController {
     /** Login: write or update my review ("enroll"). */
     @PostMapping("/api/user/{citySlug}/businesses/{slug}/reviews")
     public ReviewResponse add(@AuthenticationPrincipal AuthUser user, @PathVariable String citySlug,
-                              @PathVariable String slug, @RequestBody ReviewRequest req) {
+                              @PathVariable String slug, @Valid @RequestBody ReviewRequest req) {
         return service.addOrUpdate(user, citySlug, slug, req);
     }
 

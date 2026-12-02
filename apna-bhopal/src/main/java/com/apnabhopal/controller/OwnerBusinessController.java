@@ -1,5 +1,6 @@
 package com.apnabhopal.controller;
 
+import jakarta.validation.Valid;
 import com.apnabhopal.dto.BusinessRequest;
 import com.apnabhopal.dto.BusinessResponse;
 import com.apnabhopal.service.BusinessService;
@@ -20,7 +21,7 @@ public class OwnerBusinessController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public BusinessResponse create(@AuthenticationPrincipal Long userId, @RequestBody BusinessRequest req) {
+    public BusinessResponse create(@AuthenticationPrincipal Long userId, @Valid @RequestBody BusinessRequest req) {
         return businessService.create(userId, req);
     }
 
@@ -36,7 +37,7 @@ public class OwnerBusinessController {
 
     @PutMapping("/{id}")
     public BusinessResponse update(@AuthenticationPrincipal Long userId, @PathVariable Long id,
-                                   @RequestBody BusinessRequest req) {
+                                   @Valid @RequestBody BusinessRequest req) {
         return businessService.update(userId, id, req);
     }
 

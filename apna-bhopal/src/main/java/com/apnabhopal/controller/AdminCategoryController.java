@@ -1,5 +1,6 @@
 package com.apnabhopal.controller;
 
+import jakarta.validation.Valid;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
@@ -24,12 +25,12 @@ public class AdminCategoryController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public AdminCategoryResponse create(@RequestBody CategoryRequest req) {
+    public AdminCategoryResponse create(@Valid @RequestBody CategoryRequest req) {
         return service.create(req);
     }
 
     @PutMapping("/{id}")
-    public AdminCategoryResponse update(@PathVariable Long id, @RequestBody CategoryRequest req) {
+    public AdminCategoryResponse update(@PathVariable Long id, @Valid @RequestBody CategoryRequest req) {
         return service.update(id, req);
     }
 }

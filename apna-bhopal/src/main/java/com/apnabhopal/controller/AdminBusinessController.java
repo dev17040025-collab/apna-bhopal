@@ -1,5 +1,6 @@
 package com.apnabhopal.controller;
 
+import jakarta.validation.Valid;
 import java.util.List;
 
 import org.springframework.web.bind.annotation.*;
@@ -33,7 +34,7 @@ public class AdminBusinessController {
     }
 
     @PutMapping("/{id}/reject")
-    public AdminBusinessResponse reject(@PathVariable Long id, @RequestBody RejectRequest req) {
+    public AdminBusinessResponse reject(@PathVariable Long id, @Valid @RequestBody RejectRequest req) {
         return service.reject(id, req);
     }
 

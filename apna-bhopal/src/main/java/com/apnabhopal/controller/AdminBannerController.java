@@ -1,5 +1,6 @@
 package com.apnabhopal.controller;
 
+import jakarta.validation.Valid;
 import java.util.List;
 
 import org.springframework.http.HttpStatus;
@@ -25,12 +26,12 @@ public class AdminBannerController {
 
     @PostMapping
     @ResponseStatus(HttpStatus.CREATED)
-    public BannerResponse create(@RequestBody BannerRequest req) {
+    public BannerResponse create(@Valid @RequestBody BannerRequest req) {
         return service.create(req);
     }
 
     @PutMapping("/{id}")
-    public BannerResponse update(@PathVariable Long id, @RequestBody BannerRequest req) {
+    public BannerResponse update(@PathVariable Long id, @Valid @RequestBody BannerRequest req) {
         return service.update(id, req);
     }
 

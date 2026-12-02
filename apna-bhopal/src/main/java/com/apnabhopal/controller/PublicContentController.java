@@ -1,5 +1,6 @@
 package com.apnabhopal.controller;
 
+import jakarta.validation.Valid;
 
 import java.util.List;
 
@@ -24,7 +25,7 @@ public class PublicContentController {
 
     @PostMapping("/contact")
     @ResponseStatus(HttpStatus.CREATED)
-    public ContactResponse contact(@RequestBody ContactRequest req) {
+    public ContactResponse contact(@Valid @RequestBody ContactRequest req) {
         return contactService.create(req);
     }
 

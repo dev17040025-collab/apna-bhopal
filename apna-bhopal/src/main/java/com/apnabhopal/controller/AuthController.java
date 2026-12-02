@@ -1,5 +1,6 @@
 package com.apnabhopal.controller;
 
+import jakarta.validation.Valid;
 import com.apnabhopal.dto.AuthResponse;
 import com.apnabhopal.dto.FirebaseLoginRequest;
 import com.apnabhopal.dto.SendOtpRequest;
@@ -22,7 +23,7 @@ public class AuthController {
     private final FirebaseTokenService firebase;
 
     @PostMapping("/send-otp")
-    public Map<String, String> sendOtp(@RequestBody SendOtpRequest req, HttpServletRequest request) {
+    public Map<String, String> sendOtp(@Valid @RequestBody SendOtpRequest req, HttpServletRequest request) {
         // client IP goes to notification-service for per-IP rate limiting
         authService.sendOtp(req, request.getRemoteAddr());
         return Map.of("message", "OTP bhej diya gaya");
@@ -39,18 +40,18 @@ public class AuthController {
 
     /** SMS bhejne se pehle: kya ye number is login page (Customer/Owner/Admin) par chalega? */
     @PostMapping("/check-login")
-    public Map<String, String> checkLogin(@RequestBody SendOtpRequest req) {
+    public Map<String, String> checkLogin(@Valid @RequestBody SendOtpRequest req) {
         authService.checkLogin(req);
         return Map.of("message", "ok");
     }
 
     @PostMapping("/firebase-login")
-    public AuthResponse firebaseLogin(@RequestBody FirebaseLoginRequest req) {
+    public AuthResponse firebaseLogin(@Valid @RequestBody FirebaseLoginRequest req) {
         return authService.firebaseLogin(req);
     }
 
     @PostMapping("/verify-otp")
-    public AuthResponse verifyOtp(@RequestBody VerifyOtpRequest req) {
+    public AuthResponse verifyOtp(@Valid @RequestBody VerifyOtpRequest req) {
         return authService.verifyOtp(req);
     }
 
