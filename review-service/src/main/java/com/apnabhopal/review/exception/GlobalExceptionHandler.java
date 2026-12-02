@@ -19,6 +19,16 @@ public class GlobalExceptionHandler {
         return ResponseEntity.status(s).body(Map.of("error", msg));
     }
 
+    /** Bean Validation (@Valid) failed: return the first field's message in the usual {"error": ...} shape. */
+    @ExceptionHandler(org.springframework.web.bind.MethodArgumentNotValidException.class)
+    public ResponseEntity<Map<String, String>> invalid(org.springframework.web.bind.MethodArgumentNotValidException e) {
+        String msg = e.getBindingResult().getFieldErrors().stream()
+                .findFirst()
+                .map(org.springframework.validation.FieldError::getDefaultMessage)
+                .orElse("Galat data bheja gaya");
+        return err(HttpStatus.BAD_REQUEST, msg);
+    }
+
     @ExceptionHandler(ApiException.class)
     public ResponseEntity<Map<String, String>> api(ApiException e) {
         return err(e.getStatus(), e.getMessage());

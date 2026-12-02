@@ -1,0 +1,82 @@
+# Run the whole project with one command:
+#   cp .env.example .env   (fill in the values)
+#   docker compose up --build
+# Website: http://localhost:8080   Swagger: http://localhost:8081/swagger-ui.html (8082, 8083 too)
+name: apna-bhopal
+
+services:
+  mysql:
+    image: mysql:8.4
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD:?Set DB_PASSWORD in .env}
+    ports:
+      - "3307:3306"   # 3307 on your Mac, so it does not clash with a local MySQL
+    volumes:
+      - mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      retries: 30
+
+  notification:
+    build: ./notification-service
+    environment:
+      NOTIFICATION_BIND_ADDRESS: 0.0.0.0
+      NOTIFICATION_API_KEY: ${NOTIFICATION_API_KEY:?Set NOTIFICATION_API_KEY in .env}
+      OTP_PROVIDER: ${OTP_PROVIDER:-console}
+      MAIL_USERNAME: ${MAIL_USERNAME:-}
+      MAIL_PASSWORD: ${MAIL_PASSWORD:-}
+    ports:
+      - "8083:8083"
+
+  app:
+    build: ./apna-bhopal
+    depends_on:
+      mysql:
+        condition: service_healthy
+      notification:
+        condition: service_started
+    environment:
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/apnabhopal?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Kolkata&characterEncoding=UTF-8"
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?Set JWT_SECRET in .env (32+ characters)}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY:?Set INTERNAL_API_KEY in .env}
+      NOTIFICATION_API_KEY: ${NOTIFICATION_API_KEY}
+      NOTIFICATION_ENABLED: "true"
+      APP_NOTIFICATION_URL: http://notification:8083
+      APP_REVIEWSERVICE_URL: http://review:8082
+      APP_OTP_DEVMODE: ${OTP_DEV_MODE:-true}
+      ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      APP_UPLOADDIR: /app/data/uploads
+      SPRING_JPA_SHOWSQL: "false"
+    volumes:
+      - uploads:/app/data/uploads
+    ports:
+      - "8081:8081"
+
+  review:
+    build: ./review-service
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: "jdbc:mysql://mysql:3306/apnabhopal_reviews?createDatabaseIfNotExist=true&useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=Asia/Kolkata&characterEncoding=UTF-8"
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      INTERNAL_API_KEY: ${INTERNAL_API_KEY}
+      APP_BUSINESSSERVICE_URL: http://app:8081
+      SPRING_JPA_SHOWSQL: "false"
+    ports:
+      - "8082:8082"
+
+  web:
+    build: ./apna-bhopal-web
+    depends_on:
+      - app
+      - review
+    ports:
+      - "8080:80"
+
+volumes:
+  mysql-data:
+  uploads:

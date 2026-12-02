@@ -173,7 +173,7 @@ export function BannersTab() {
           </Field>
           <Field label="Image URL" required hint="Jaise /uploads/banners/offer.jpg ya https://... (3:1 size best)">
             <TextInput
-              maxLength={500}
+              maxLength={255}
               value={form.imageUrl}
               onChange={(e) => setForm({ ...form, imageUrl: e.target.value })}
             />
@@ -187,7 +187,7 @@ export function BannersTab() {
           )}
           <Field label="Link URL" hint="Banner click karne par kahan jaye (optional)">
             <TextInput
-              maxLength={500}
+              maxLength={255}
               value={form.linkUrl ?? ""}
               onChange={(e) => setForm({ ...form, linkUrl: e.target.value })}
               placeholder="/businesses?category=food"

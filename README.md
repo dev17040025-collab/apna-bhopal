@@ -4,7 +4,11 @@
 apna-bhopal-v2/
 ├── apna-bhopal/            port 8081  Business service (+ Auth, website, admin)   ~ "Course Service" + "Auth Service"
 ├── review-service/         port 8082  Review service (own DB)                     ~ "Enrollment Service"
-└── notification-service/   port 8083  OTP SMS service                              extra helper service
+├── notification-service/   port 8083  OTP delivery (email / SMS)                   extra helper service
+├── apna-bhopal-web/        port 5173  React frontend (Vite dev) / 8080 in Docker
+├── docs/                              Postman collection
+├── docker-compose.yml                 run everything with one command
+└── .github/workflows/ci.yml           tests on every push / pull request
 ```
 
 ## How the services talk
@@ -13,7 +17,7 @@ Browser ──► apna-bhopal (8081)          listings, login (OTP + JWT), admin
 Browser ──► review-service (8082)       reviews (same JWT token works here)
 review-service ──► apna-bhopal          GET /api/internal/businesses/{city}/{slug}  (exists? LIVE? owner?)
 apna-bhopal ──► review-service          DELETE /internal/reviews/business/{id}      (when a listing is deleted)
-apna-bhopal ──► notification-service    POST /internal/sms/otp                       (send OTP SMS)
+apna-bhopal ──► notification-service    POST /internal/otp                           (send OTP email/SMS)
 ```
 Internal calls carry the header `X-Internal-Api-Key`.
 
@@ -55,13 +59,46 @@ The old static pages (`apna-bhopal/src/main/resources/static`) still work at htt
 |---|---|---|
 | INTERNAL_API_KEY | apna-bhopal, review-service | shared key for internal calls (must match) |
 | NOTIFICATION_API_KEY | apna-bhopal, notification-service | shared key (must match) |
-| SMS_PROVIDER, FAST2SMS_API_KEY, MSG91_AUTH_KEY, MSG91_TEMPLATE_ID | notification-service | SMS provider |
+| DB_PASSWORD, JWT_SECRET | apna-bhopal, review-service | MySQL password; JWT signing key (same in both, 32+ chars) |
+| NOTIFICATION_ENABLED | apna-bhopal | `true` = send OTP via notification-service |
+| ADMIN_EMAILS | apna-bhopal | comma-separated admin emails created at startup |
+| FRONTEND_ORIGINS | review-service | browser origins allowed by CORS |
+| OTP_PROVIDER, MAIL_USERNAME, MAIL_PASSWORD | notification-service | `console` / `email` (Gmail App Password) |
+| FAST2SMS_API_KEY, MSG91_AUTH_KEY, MSG91_TEMPLATE_ID | notification-service | paid SMS providers (optional) |
 
 ## Automated tests
-Right-click a project > Run As > JUnit Test (or `mvn test`). Tests use in-memory H2, MySQL is not needed.
-- apna-bhopal: PublicApiTest, SecurityApiTest, AuthApiTest, BusinessLifecycleApiTest (+ contextLoads)
+Backend: right-click a project > Run As > JUnit Test (or `mvn test`). Tests use in-memory H2, MySQL is not needed.
+- apna-bhopal: PublicApiTest, SecurityApiTest, AuthApiTest, BusinessLifecycleApiTest, ValidationAndDocsApiTest (+ contextLoads)
 - review-service: ReviewApiTest (business service is mocked)
-- notification-service: NotificationApiTest, CircuitBreakerTest
+- notification-service: NotificationApiTest, CircuitBreakerTest, EmailOtpProviderTest
+
+Frontend (`apna-bhopal-web`): `npm test` (Vitest + React Testing Library) – OTP input, route guard, helpers.
+
+CI: `.github/workflows/ci.yml` runs all backend and frontend tests + the production build on every push to `main`
+and on every pull request (GitHub > Actions tab).
+
+## API documentation (Swagger)
+Each service publishes OpenAPI docs (springdoc):
+| Service | Swagger UI | OpenAPI JSON |
+|---|---|---|
+| apna-bhopal | http://localhost:8081/swagger-ui.html | /v3/api-docs |
+| review-service | http://localhost:8082/swagger-ui.html | /v3/api-docs |
+| notification-service | http://localhost:8083/swagger-ui.html | /v3/api-docs |
+
+Click **Authorize** and paste a JWT (from `/api/auth/verify-otp`) to try protected endpoints; for notification-service
+paste the internal API key. A ready Postman collection (52 requests, saves tokens automatically) is in
+[docs/ApnaBhopal.postman_collection.json](docs/ApnaBhopal.postman_collection.json).
+
+Request bodies are validated with Bean Validation (`@Valid` + `@NotBlank`, `@Size`, `@Email`, `@Pattern`, `@Min/@Max`);
+errors come back as `400 {"error": "..."}`.
+
+## Run everything with Docker
+```bash
+cp .env.example .env      # fill in DB_PASSWORD, JWT_SECRET, keys (and Gmail for real OTP emails)
+docker compose up --build
+```
+Website: http://localhost:8080 · APIs: 8081 / 8082 / 8083 · MySQL: localhost:3307.
+nginx in the web container plays the same role as the Vite proxy (`apna-bhopal-web/nginx.conf`).
 
 ## First-time setup (secrets)
 Passwords are not in Git. In **apna-bhopal/** and **review-service/**:
@@ -99,3 +136,18 @@ curl -X POST localhost:8081/api/auth/send-otp -H "Content-Type: application/json
 curl -X POST localhost:8081/api/auth/verify-otp -H "Content-Type: application/json" \
      -d '{"email":"you@gmail.com","otp":"123456","role":"CLIENT","name":"Your Name"}'
 ```
+
+## Capstone guideline checklist
+| Guideline | Where |
+|---|---|
+| 2+ Spring Boot microservices, one calling another | 3 services; review ↔ business, business → notification |
+| Course-type service with CRUD | apna-bhopal businesses (owner + admin) |
+| Enrollment-type service | review-service (own database) |
+| Roles + security | JWT, OTP login, CLIENT / OWNER / ADMIN, ownership checks, internal API keys |
+| Database | MySQL, database per service, JPA/Hibernate |
+| Validation + error handling | Bean Validation + `@RestControllerAdvice` → `{"error"}` |
+| Backend tests | JUnit 5 + MockMvc + Mockito (H2 test profile) |
+| Frontend | React app `apna-bhopal-web` + Vitest tests |
+| API docs | Swagger UI on every service + Postman collection |
+| Git workflow | feature branches → pull requests → `main`, CI on every PR |
+| Deployment-ready | Dockerfiles + docker-compose |

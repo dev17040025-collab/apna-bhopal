@@ -80,7 +80,7 @@ export function ContactPage() {
               </div>
               <Field label="Message" required error={errors.message}>
                 <TextArea
-                  maxLength={2000}
+                  maxLength={1000}
                   value={form.message}
                   onChange={set("message")}
                   error={errors.message}
