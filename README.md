@@ -11,6 +11,19 @@ apna-bhopal-v2/
 └── .github/workflows/ci.yml           tests on every push / pull request
 ```
 
+## Capstone deliverables
+| Deliverable | Where |
+|---|---|
+| Frontend source code | [`apna-bhopal-web/`](apna-bhopal-web/) (React + Vite) |
+| Backend microservices source code | [`apna-bhopal/`](apna-bhopal/), [`review-service/`](review-service/), [`notification-service/`](notification-service/) |
+| Database script | [`database/`](database/) – `schema.sql`, `seed-data.sql` |
+| README file | this file + [`apna-bhopal-web/README.md`](apna-bhopal-web/README.md) |
+| API documentation / API list | [`docs/API.md`](docs/API.md) (51 endpoints), Swagger UI on each service, [Postman collection](docs/ApnaBhopal.postman_collection.json) |
+| Screenshots of major screens | [Screenshots](#screenshots) below ([`docs/screenshots/`](docs/screenshots/)) |
+| Test cases / results | [`docs/TEST_CASES.md`](docs/TEST_CASES.md) (64 tests, all passing) + GitHub Actions runs |
+| Git repository link | https://github.com/dev17040025-collab/apna-bhopal |
+| Short project demonstration | Demo video: [YouTube](https://www.youtube.com/watch?v=58DZgRQvOmo) · Script: [`docs/DEMO.md`](docs/DEMO.md) |
+
 ## How the services talk
 ```
 Browser ──► apna-bhopal (8081)          listings, login (OTP + JWT), admin
@@ -151,3 +164,14 @@ curl -X POST localhost:8081/api/auth/verify-otp -H "Content-Type: application/js
 | API docs | Swagger UI on every service + Postman collection |
 | Git workflow | feature branches → pull requests → `main`, CI on every PR |
 | Deployment-ready | Dockerfiles + docker-compose |
+
+## Screenshots
+| Home | Categories |
+|---|---|
+| ![Home](docs/screenshots/01-home.png) | ![Categories](docs/screenshots/02-categories.png) |
+| **Email OTP login (Customer / Owner / Admin)** | **Add business (multi-step form)** |
+| ![Login](docs/screenshots/03-login-otp.png) | ![Add business](docs/screenshots/04-add-business.png) |
+| **Business detail + review** | **Admin: business moderation** |
+| ![Business review](docs/screenshots/05-business-review.png) | ![Admin moderation](docs/screenshots/06-admin-moderation.png) |
+| **Admin: categories** | |
+| ![Admin categories](docs/screenshots/07-admin-categories.png) | |
