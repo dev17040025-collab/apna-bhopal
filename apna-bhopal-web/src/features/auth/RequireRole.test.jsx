@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { act, render, screen } from "@testing-library/react";
 import { MemoryRouter, Route, Routes, useLocation } from "react-router-dom";
 import { RequireRole } from "./RequireRole";
 import { authStore } from "./authStore";
@@ -27,7 +27,10 @@ function renderAt(path) {
 }
 
 describe("RequireRole", () => {
-  afterEach(() => authStore.clear());
+  afterEach(() => {
+    // Clearing the external store notifies mounted React subscribers.
+    act(() => authStore.clear());
+  });
 
   it("sends a logged-out user to the owner login and remembers the page", () => {
     renderAt("/owner");
