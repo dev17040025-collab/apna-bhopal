@@ -79,11 +79,32 @@ The old static pages (`apna-bhopal/src/main/resources/static`) still work at htt
 | OTP_PROVIDER, MAIL_USERNAME, MAIL_PASSWORD | notification-service | `console` / `email` (Gmail App Password) |
 | FAST2SMS_API_KEY, MSG91_AUTH_KEY, MSG91_TEMPLATE_ID | notification-service | paid SMS providers (optional) |
 
-## Automated tests
-Backend: right-click a project > Run As > JUnit Test (or `mvn test`). Tests use in-memory H2, MySQL is not needed.
-- apna-bhopal: PublicApiTest, SecurityApiTest, AuthApiTest, BusinessLifecycleApiTest, ValidationAndDocsApiTest (+ contextLoads)
-- review-service: ReviewApiTest (business service is mocked)
-- notification-service: NotificationApiTest, CircuitBreakerTest, EmailOtpProviderTest
+## Automated tests (JUnit 5 & Vitest)
+
+Backend tests use **JUnit 5 (Jupiter)**, **Mockito**, and **Spring MockMvc** against an in-memory **H2** database (`@ActiveProfiles("test")`), so no running MySQL instance is required.
+
+### Backend (JUnit 5)
+Run all tests across a service with `mvn test`, or run a single test class via `mvn test -Dtest=AuthServiceTest` (or in STS/Eclipse: *Right-click project/class > Run As > JUnit Test*).
+
+* **`apna-bhopal` (port 8081)**
+  * **Unit tests (JUnit 5 + Mockito):**
+    * `AuthServiceTest` — portal role eligibility (`CLIENT`, `OWNER`, `ADMIN`) and OTP dispatch boundaries without starting the Spring context.
+  * **Integration / API tests (`@SpringBootTest` + `MockMvc`):**
+    * `AuthApiTest` — OTP generation, verification, rate limiting, and JWT issuance.
+    * `SecurityApiTest` — role-based access control and ownership enforcement.
+    * `PublicApiTest` — public business search, filtering, and slug lookups.
+    * `BusinessLifecycleApiTest` — owner/admin CRUD flows and cross-service cleanup.
+    * `ValidationAndDocsApiTest` — `@Valid` 400 error payloads and `/v3/api-docs` OpenAPI availability.
+* **`review-service` (port 8082)**
+  * `ReviewApiTest` — review creation, updates, and duplicate checks with the business service mocked.
+* **`notification-service` (port 8083)**
+  * `NotificationApiTest`, `CircuitBreakerTest`, `EmailOtpProviderTest` — internal API key auth, fallback/circuit-breaker handling, and email OTP formatting.
+
+### Frontend (`apna-bhopal-web`)
+* Run `npm test` (**Vitest + React Testing Library**) — covers OTP input behavior, protected route guards, and utility helpers.
+
+### CI Pipeline
+* `.github/workflows/ci.yml` executes the full JUnit 5 backend test suite, Vitest frontend tests, and production builds on every push and pull request to `main`.
 
 Frontend (`apna-bhopal-web`): `npm test` (Vitest + React Testing Library) – OTP input, route guard, helpers.
 
