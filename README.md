@@ -103,13 +103,6 @@ Run all tests across a service with `mvn test`, or run a single test class via `
 ### Frontend (`apna-bhopal-web`)
 * Run `npm test` (**Vitest + React Testing Library**) — covers OTP input behavior, protected route guards, and utility helpers.
 
-### CI Pipeline
-* `.github/workflows/ci.yml` executes the full JUnit 5 backend test suite, Vitest frontend tests, and production builds on every push and pull request to `main`.
-
-Frontend (`apna-bhopal-web`): `npm test` (Vitest + React Testing Library) – OTP input, route guard, helpers.
-
-CI: `.github/workflows/ci.yml` runs all backend and frontend tests + the production build on every push to `main`
-and on every pull request (GitHub > Actions tab).
 
 ## API documentation (Swagger)
 Each service publishes OpenAPI docs (springdoc):
