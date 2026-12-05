@@ -189,3 +189,11 @@ curl -X POST localhost:8081/api/auth/verify-otp -H "Content-Type: application/js
 | ![Business review](docs/screenshots/05-business-review.png) | ![Admin moderation](docs/screenshots/06-admin-moderation.png) |
 | **Admin: categories** | |
 | ![Admin categories](docs/screenshots/07-admin-categories.png) | |
+
+## Team & Roles
+
+| Contributor | GitHub | Role |
+| :--- | :--- | :--- |
+| **Devendra Singh** | [@dev17040025-collab](https://github.com/dev17040025-collab) | Project Lead / Full-Stack |
+| **Arpit Sahu** | [@arpitsahu2203](https://github.com/arpitsahu2203) | Testing & Microservices |
+| **Arnav Singh** | [@knightrishi](https://github.com/knightrishi) | Backend |
